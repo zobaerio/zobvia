@@ -199,12 +199,36 @@ def parse_multipart(body, content_type):
 # --------------------------------------------------------------------------
 # Pipeline steps
 # --------------------------------------------------------------------------
+def _tool(name):
+    """Resolve an external tool to a launchable path, or fail by name.
+
+    On Windows, npm/npx are .cmd batch files: launching a bare "npx"
+    fails with WinError 2 because CreateProcess only appends .exe.
+    shutil.which honours PATHEXT and returns the full .cmd path,
+    which subprocess can launch.
+    """
+    found = shutil.which(name)
+    if found is None:
+        raise RuntimeError(
+            f"{name} not found on this machine — run INSTALL.bat again "
+            "(it installs Python, Node.js and ffmpeg).")
+    return found
+
+
 def run_cmd(cmd, timeout, cwd=None):
     """Run a command, return (exit_code, combined_output_tail)."""
-    proc = subprocess.run(
-        cmd, cwd=str(cwd) if cwd else None,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, timeout=timeout)
+    cmd = list(cmd)
+    if Path(cmd[0]).name == cmd[0]:  # bare tool name -> resolve it
+        cmd[0] = shutil.which(cmd[0]) or cmd[0]
+    try:
+        proc = subprocess.run(
+            cmd, cwd=str(cwd) if cwd else None,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, timeout=timeout)
+    except FileNotFoundError:
+        raise RuntimeError(
+            f"{cmd[0]} not found on this machine — run INSTALL.bat "
+            "again (it installs Python, Node.js and ffmpeg).")
     out = proc.stdout or ""
     return proc.returncode, out[-4000:]
 
@@ -231,9 +255,12 @@ VOICE_CHAIN = (
 
 def probe_duration(path):
     """Media duration in seconds via ffprobe (0.0 when unknown)."""
-    code, out = run_cmd(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-         "-of", "csv=p=0", str(path)], timeout=60)
+    try:
+        code, out = run_cmd(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+             "-of", "csv=p=0", str(path)], timeout=60)
+    except (RuntimeError, subprocess.TimeoutExpired):
+        return 0.0
     try:
         return float(out.strip().splitlines()[-1]) if code == 0 else 0.0
     except (ValueError, IndexError):
@@ -424,7 +451,8 @@ export const sceneAccent = (index: number): string =>
 
 def render_with_progress(job, composition, out_name):
     """Run remotion render, streaming lines to update job progress."""
-    cmd = ["npx", "remotion", "render", composition, f"out/{out_name}"]
+    cmd = [_tool("npx"), "remotion", "render", composition,
+           f"out/{out_name}"]
     proc = subprocess.Popen(
         cmd, cwd=str(RENDER_APP),
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,

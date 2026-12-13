@@ -582,12 +582,13 @@ def probe_voiceover_duration(path):
     ffprobe missing or probe failure -> None plus a printed note
     (not an error).
     """
-    if shutil.which("ffprobe") is None:
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe is None:
         print("Note: ffprobe not found; voiceover duration unknown.")
         return None
     try:
         proc = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+            [ffprobe, "-v", "error", "-show_entries", "format=duration",
              "-of", "json", str(path)],
             capture_output=True, text=True)
     except OSError as e:
@@ -794,11 +795,12 @@ def run_render(project_dir, width, height, total):
     """Render one generated project. Returns 0 on success, 1 on failure."""
     # Step: npm install
     print("Render step: npm install")
-    if shutil.which("npm") is None:
+    npm = shutil.which("npm")  # Windows: npm is npm.cmd, bare name fails
+    if npm is None:
         return _render_fail("npm install", "npm not found")
     try:
         proc = subprocess.run(
-            ["npm", "install"], cwd=str(project_dir),
+            [npm, "install"], cwd=str(project_dir),
             capture_output=True, text=True)
     except OSError as e:
         return _render_fail("npm install", str(e))
@@ -808,9 +810,12 @@ def run_render(project_dir, width, height, total):
 
     # Step: remotion render
     print("Render step: remotion render")
+    npx = shutil.which("npx")  # Windows: npx is npx.cmd, bare name fails
+    if npx is None:
+        return _render_fail("remotion render", "npx not found")
     try:
         proc = subprocess.run(
-            ["npx", "remotion", "render", "Main", "out/video.mp4"],
+            [npx, "remotion", "render", "Main", "out/video.mp4"],
             cwd=str(project_dir), capture_output=True, text=True)
     except OSError as e:
         return _render_fail("remotion render", str(e))

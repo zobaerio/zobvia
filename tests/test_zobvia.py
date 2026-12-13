@@ -757,6 +757,21 @@ class TestCreateVideoV14(unittest.TestCase):
         self.assertNotIn("libmp3lame", server)
         self.assertNotIn("extrastereo", server)
 
+    def test_windows_tool_resolution_source(self):
+        # Windows: bare "npx"/"npm" fail with WinError 2 (.cmd files);
+        # external tools must be resolved via shutil.which first.
+        server = (ROOT / "studio" / "zobvia-studio" / "server.py").read_text(
+            encoding="utf-8")
+        self.assertIn("def _tool(name):", server)
+        self.assertIn('_tool("npx")', server)
+        self.assertNotIn('["npx",', server)
+        create = (ROOT / "scripts" / "create_video.py").read_text(
+            encoding="utf-8")
+        self.assertIn('shutil.which("npx")', create)
+        self.assertIn('shutil.which("npm")', create)
+        self.assertNotIn('["npx",', create)
+        self.assertNotIn('["npm",', create)
+
 
 if __name__ == "__main__":
     unittest.main()
