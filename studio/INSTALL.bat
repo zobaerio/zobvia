@@ -58,7 +58,7 @@ echo Setting up the voice-to-subtitle AI (Whisper)...
 echo One-time download of about 250 MB - please wait.
 python -m venv "%~dp0whisper-venv"
 "%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-"%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet faster-whisper "av==13.1.0"
+"%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet "faster-whisper==1.2.1"
 if errorlevel 1 (
   echo Whisper setup did not finish - no problem: SRT upload and the
   echo Script box inside the app will still work.
