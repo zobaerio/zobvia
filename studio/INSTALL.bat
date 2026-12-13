@@ -55,15 +55,31 @@ echo (If you skipped it, the app will simply ask when it opens.)
 
 echo.
 echo Setting up the voice-to-subtitle AI (Whisper)...
-echo One-time download of about 250 MB - please wait.
-python -m venv "%~dp0whisper-venv"
-"%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
-"%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet "faster-whisper==1.2.1"
-if errorlevel 1 (
-  echo Whisper setup did not finish - no problem: SRT upload and the
-  echo Script box inside the app will still work.
+"%~dp0whisper-venv\Scripts\python.exe" -c "import faster_whisper" >nul 2>&1
+if not errorlevel 1 (
+  echo Whisper already ready.
 ) else (
-  echo Whisper ready - the speech model downloads on first use.
+  echo One-time download of about 250 MB - please wait.
+  REM Whisper needs Python 3.12 64-bit: newer or 32-bit Pythons have
+  REM no onnxruntime/av wheels and pip fails (ResolutionImpossible).
+  set "PY312=py -3.12"
+  py -3.12 --version >nul 2>&1
+  if errorlevel 1 (
+    echo Installing Python 3.12 for Whisper...
+    winget install -e --id Python.Python.3.12 --accept-source-agreements --accept-package-agreements
+  )
+  py -3.12 --version >nul 2>&1
+  if errorlevel 1 set "PY312=python"
+  if exist "%~dp0whisper-venv" rmdir /s /q "%~dp0whisper-venv"
+  %PY312% -m venv "%~dp0whisper-venv"
+  "%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet --upgrade pip
+  "%~dp0whisper-venv\Scripts\python.exe" -m pip install --quiet "faster-whisper==1.2.1"
+  if errorlevel 1 (
+    echo Whisper setup did not finish - no problem: SRT upload and the
+    echo Script box inside the app will still work.
+  ) else (
+    echo Whisper ready - the speech model downloads on first use.
+  )
 )
 
 echo Creating Desktop shortcut...
