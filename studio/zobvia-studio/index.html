@@ -5,139 +5,454 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Zobvia Studio — Voice + SRT → Video</title>
 <style>
+  /* ============================================================
+     ZOBVIA STUDIO — premium visual layer (v2 redesign)
+     Visual only: every element ID, label and JS behaviour below
+     is identical to the original app. Fully offline: no CDN,
+     no webfonts, no external images — CSS/SVG/canvas only.
+     ============================================================ */
   :root{
-    --bg:#070d16; --panel:#0d1622; --panel2:#111e2e; --line:#1e2f45;
-    --text:#e6eef7; --muted:#8fa6bd; --cyan:#22d3ee; --sky:#0ea5e9;
-    --amber:#f59e0b; --bad:#f87171; --good:#34d399;
+    --bg:#04060d;
+    --ink:#eef4fb; --muted:#93a7bd; --faint:#64798f;
+    --cyan:#22d3ee; --sky:#38bdf8; --violet:#8b5cf6; --magenta:#d946ef;
+    --amber:#f59e0b; --amber2:#fbbf24;
+    --good:#34d399; --bad:#f87171;
+    --glass:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 55%,rgba(120,180,255,.03));
+    --glass-line:rgba(148,197,255,.16);
+    --field:rgba(6,12,22,.72);
+    --radius:24px;
+    --shadow:0 24px 60px -18px rgba(0,0,0,.75),0 4px 18px rgba(0,0,0,.45);
+    --spring:cubic-bezier(.22,1.36,.36,1);
+    --ease:cubic-bezier(.4,0,.2,1);
   }
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#123 0,var(--bg) 55%);
-       color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;}
-  .wrap{max-width:880px;margin:0 auto;padding:28px 18px 60px}
-  header{text-align:center;margin-bottom:26px}
-  .logo{font-size:40px;font-weight:800;letter-spacing:.5px}
-  .logo .z{color:var(--cyan)} .logo .s{color:var(--amber)}
-  .tag{color:var(--muted);margin-top:6px;font-size:15px}
-  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));
-        border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:18px}
-  .card h2{margin:0 0 6px;font-size:17px}
-  .card .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
-  .drops{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);overflow-x:hidden;
+    background:
+      radial-gradient(1100px 620px at 85% -12%,rgba(56,189,248,.16),transparent 60%),
+      radial-gradient(900px 560px at -12% 22%,rgba(139,92,246,.15),transparent 60%),
+      radial-gradient(1000px 700px at 50% 118%,rgba(217,70,239,.10),transparent 62%),
+      linear-gradient(180deg,#060a16 0%,var(--bg) 46%,#03050a 100%);
+    font-family:"Segoe UI","Nirmala UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  ::selection{background:rgba(34,211,238,.35);color:#fff}
+
+  /* ---------- animated aurora + particles + grain ---------- */
+  .aurora{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+  .aurora i{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
+  .aurora i:nth-child(1){width:56vmax;height:56vmax;left:-18vmax;top:-24vmax;
+    background:radial-gradient(circle at 35% 35%,rgba(34,211,238,.5),rgba(34,211,238,0) 65%);
+    animation:drift1 26s ease-in-out infinite alternate}
+  .aurora i:nth-child(2){width:48vmax;height:48vmax;right:-16vmax;top:-14vmax;
+    background:radial-gradient(circle at 60% 40%,rgba(139,92,246,.48),rgba(139,92,246,0) 65%);
+    animation:drift2 32s ease-in-out infinite alternate}
+  .aurora i:nth-child(3){width:44vmax;height:44vmax;left:22vw;bottom:-26vmax;
+    background:radial-gradient(circle at 50% 50%,rgba(217,70,239,.34),rgba(217,70,239,0) 65%);
+    animation:drift3 38s ease-in-out infinite alternate}
+  .aurora i:nth-child(4){width:30vmax;height:30vmax;right:6vw;bottom:-14vmax;
+    background:radial-gradient(circle at 50% 50%,rgba(245,158,11,.30),rgba(245,158,11,0) 65%);
+    animation:drift2 30s ease-in-out infinite alternate-reverse}
+  @keyframes drift1{from{transform:translate(0,0) scale(1)}to{transform:translate(9vmax,6vmax) scale(1.18)}}
+  @keyframes drift2{from{transform:translate(0,0) scale(1.1)}to{transform:translate(-8vmax,9vmax) scale(.94)}}
+  @keyframes drift3{from{transform:translate(0,0) scale(.95)}to{transform:translate(-10vmax,-7vmax) scale(1.16)}}
+  #bgfx{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .grain{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E")}
+  .vignette{position:fixed;inset:0;z-index:1;pointer-events:none;
+    background:radial-gradient(120% 90% at 50% 38%,transparent 55%,rgba(0,0,0,.5) 100%)}
+
+  .wrap{position:relative;z-index:2;max-width:920px;margin:0 auto;padding:44px 20px 64px}
+
+  /* ---------- header ---------- */
+  header{text-align:center;margin-bottom:34px;animation:rise .9s var(--spring) both}
+  .mark{width:76px;height:76px;margin:0 auto 16px;position:relative;
+    filter:drop-shadow(0 14px 30px rgba(56,189,248,.35))}
+  .mark svg{width:100%;height:100%;display:block}
+  .mark::after{content:"";position:absolute;inset:-14px;border-radius:34px;
+    background:radial-gradient(circle,rgba(34,211,238,.22),transparent 68%);
+    animation:pulseGlow 3.6s ease-in-out infinite;z-index:-1}
+  @keyframes pulseGlow{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}
+  .logo{font-size:clamp(36px,8.5vw,58px);font-weight:900;letter-spacing:.14em;line-height:1.05;
+    margin:0;text-transform:uppercase}
+  .logo .z,.logo .s{background-size:220% 100%;-webkit-background-clip:text;background-clip:text;
+    color:transparent;-webkit-text-fill-color:transparent;animation:sheen 7s ease-in-out infinite}
+  .logo .z{background-image:linear-gradient(100deg,#7dd3fc,#22d3ee 32%,#a78bfa 62%,#22d3ee 92%)}
+  .logo .s{background-image:linear-gradient(100deg,#fbbf24,#f59e0b 38%,#fb7185 72%,#fbbf24 98%);
+    animation-delay:-3.5s}
+  @keyframes sheen{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  .tag{color:var(--muted);margin:12px auto 0;font-size:clamp(14.5px,3.6vw,17px);
+    line-height:1.65;max-width:620px}
+  .pill{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:7px 15px;
+    border-radius:999px;font-size:12.5px;font-weight:600;letter-spacing:.04em;color:#bfe6ff;
+    background:rgba(14,30,48,.55);border:1px solid rgba(125,211,252,.28);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:var(--good);
+    box-shadow:0 0 0 0 rgba(52,211,153,.55);animation:dotPulse 2.4s ease-out infinite}
+  @keyframes dotPulse{0%{box-shadow:0 0 0 0 rgba(52,211,153,.5)}70%{box-shadow:0 0 0 9px rgba(52,211,153,0)}100%{box-shadow:0 0 0 0 rgba(52,211,153,0)}}
+
+  /* ---------- glass cards ---------- */
+  .card{position:relative;background:var(--glass);border:1px solid var(--glass-line);
+    border-radius:var(--radius);padding:26px 26px 24px;margin-bottom:20px;box-shadow:var(--shadow);
+    backdrop-filter:blur(16px) saturate(145%);-webkit-backdrop-filter:blur(16px) saturate(145%);
+    animation:rise .9s var(--spring) both}
+  .card::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;border-radius:var(--radius);
+    background:linear-gradient(90deg,transparent,rgba(190,230,255,.55),transparent);pointer-events:none}
+  .wrap>.card:nth-of-type(1){animation-delay:.08s}
+  .wrap>.card:nth-of-type(2){animation-delay:.18s}
+  .wrap>.card:nth-of-type(3){animation-delay:.28s}
+  @keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:translateY(0)}}
+  .card h2{margin:0 0 8px;font-size:19px;font-weight:800;letter-spacing:.01em;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .step{flex:none;width:32px;height:32px;border-radius:11px;display:inline-flex;align-items:center;
+    justify-content:center;font-size:15.5px;font-weight:900;color:#06121f;
+    background:linear-gradient(135deg,var(--cyan),var(--sky) 55%,var(--violet));
+    box-shadow:0 8px 20px -6px rgba(34,211,238,.65),inset 0 1px 0 rgba(255,255,255,.55)}
+  .card .hint{color:var(--muted);font-size:13.5px;line-height:1.7;margin:0 0 16px}
+  .divider{border-top:1px solid rgba(148,197,255,.14);margin-top:20px;padding-top:20px}
+
+  /* ---------- dropzones ---------- */
+  .drops{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media(max-width:640px){.drops{grid-template-columns:1fr}}
-  .drop{border:2px dashed var(--line);border-radius:14px;padding:22px 14px;text-align:center;
-        cursor:pointer;transition:.15s;background:#0a141f}
-  .drop:hover,.drop.over{border-color:var(--cyan);background:#0c1a29}
-  .drop .icon{font-size:30px}
-  .drop .t{font-weight:700;margin-top:6px}
-  .drop .s{color:var(--muted);font-size:12.5px;margin-top:3px}
-  .drop .fname{color:var(--cyan);font-size:13px;margin-top:8px;word-break:break-all;min-height:16px}
-  .drop.filled{border-color:var(--good);border-style:solid}
-  .tones{display:flex;flex-wrap:wrap;gap:9px}
-  .tone{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:999px;
-        border:1px solid var(--line);background:#0a141f;cursor:pointer;font-size:13.5px;user-select:none}
-  .tone .sw{width:26px;height:26px;border-radius:50%;border:2px solid #0006;flex:none}
-  .tone.sel{border-color:var(--amber);box-shadow:0 0 0 1px var(--amber) inset;color:#fff}
-  .hexrow{display:flex;align-items:center;gap:10px;margin-top:14px;color:var(--muted);font-size:13.5px}
-  .hexrow input[type=color]{width:44px;height:32px;border:1px solid var(--line);border-radius:8px;
-        background:none;padding:2px;cursor:pointer}
-  .hexrow input[type=text]{background:#0a141f;border:1px solid var(--line);color:var(--text);
-        border-radius:8px;padding:7px 10px;width:110px;font-family:Consolas,monospace}
-  .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .drop{position:relative;border:2px dashed rgba(125,180,230,.32);border-radius:20px;
+    padding:30px 16px 24px;text-align:center;cursor:pointer;overflow:hidden;outline:none;
+    background:radial-gradient(420px 200px at 50% -40%,rgba(56,189,248,.10),transparent 70%),rgba(6,12,22,.55);
+    transition:transform .35s var(--spring),border-color .25s var(--ease),
+      background-color .25s var(--ease),box-shadow .35s var(--ease)}
+  .drop::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
+    background:linear-gradient(115deg,transparent 32%,rgba(160,225,255,.14) 50%,transparent 68%);
+    transform:translateX(-120%);transition:opacity .3s}
+  .drop:hover,.drop:focus-visible{border-color:rgba(34,211,238,.75);transform:translateY(-3px);
+    box-shadow:0 18px 38px -16px rgba(34,211,238,.45)}
+  .drop:hover::after{opacity:1;transform:translateX(120%);transition:transform .9s var(--ease),opacity .3s}
+  .drop.over{border-color:var(--cyan);border-style:solid;transform:scale(1.025);
+    background:radial-gradient(420px 220px at 50% -30%,rgba(34,211,238,.22),transparent 70%),rgba(8,22,36,.8);
+    box-shadow:0 0 0 4px rgba(34,211,238,.18),0 24px 48px -16px rgba(34,211,238,.55)}
+  .drop.over .icon{animation:bounce .55s var(--spring) infinite alternate}
+  @keyframes bounce{from{transform:translateY(0) scale(1)}to{transform:translateY(-7px) scale(1.07)}}
+  .drop .icon{width:64px;height:64px;margin:0 auto;border-radius:20px;display:flex;
+    align-items:center;justify-content:center;color:#a5e8ff;
+    background:linear-gradient(150deg,rgba(56,189,248,.24),rgba(139,92,246,.18));
+    border:1px solid rgba(125,211,252,.35);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 26px -10px rgba(56,189,248,.55);
+    animation:floaty 4.6s ease-in-out infinite}
+  .drop:nth-child(2) .icon{animation-delay:-2.3s;color:#fcd9a0;
+    background:linear-gradient(150deg,rgba(245,158,11,.24),rgba(217,70,239,.16));
+    border-color:rgba(251,191,36,.38);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 12px 26px -10px rgba(245,158,11,.5)}
+  @keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  .drop .icon svg{width:30px;height:30px}
+  .drop .t{font-weight:800;font-size:16px;margin-top:15px;letter-spacing:.01em}
+  .drop .s{color:var(--muted);font-size:12.5px;margin-top:5px;line-height:1.55}
+  .drop .fname{color:#7ef0c9;font-size:13px;font-weight:600;margin-top:10px;
+    word-break:break-all;min-height:18px}
+  .drop.filled{border-color:rgba(52,211,153,.8);border-style:solid;
+    box-shadow:0 0 0 3px rgba(52,211,153,.16),0 18px 38px -18px rgba(52,211,153,.5)}
+  .drop.filled .icon{color:#a7f3d0;border-color:rgba(52,211,153,.5);
+    background:linear-gradient(150deg,rgba(52,211,153,.26),rgba(34,211,238,.14));animation:none}
+  #capLine{display:flex;gap:9px;align-items:flex-start;background:rgba(10,24,40,.5);
+    border:1px solid rgba(125,211,252,.18);border-radius:14px;padding:12px 15px;
+    margin-top:16px;font-size:13px}
+  /* ---------- fields ---------- */
+  textarea,input[type=number],input[type=text],select{
+    width:100%;background:var(--field);border:1px solid rgba(148,197,255,.2);color:var(--ink);
+    border-radius:14px;padding:12px 14px;font-size:14.5px;font-family:inherit;outline:none;
+    transition:border-color .25s var(--ease),box-shadow .25s var(--ease),background .25s var(--ease)}
+  textarea{line-height:1.7;resize:vertical;min-height:118px}
+  textarea::placeholder{color:var(--faint)}
+  textarea:focus,input[type=number]:focus,input[type=text]:focus,select:focus{
+    border-color:rgba(34,211,238,.8);background:rgba(8,18,32,.9);
+    box-shadow:0 0 0 4px rgba(34,211,238,.16),0 10px 26px -14px rgba(34,211,238,.6)}
+  select{appearance:none;-webkit-appearance:none;cursor:pointer;padding-right:42px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1.5 7 7.5 13 1.5' fill='none' stroke='%2322d3ee' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;background-position:right 15px center}
+  select option{background:#0b1626;color:var(--ink)}
+  label.lbl{display:block;color:var(--muted);font-size:13px;font-weight:600;margin-bottom:8px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media(max-width:640px){.row2{grid-template-columns:1fr}}
-  .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .seg button{flex:1;background:#0a141f;color:var(--muted);border:0;padding:10px 0;cursor:pointer;
-        font-size:14px;font-weight:600}
-  .seg button.sel{background:var(--sky);color:#fff}
-  select{width:100%;background:#0a141f;border:1px solid var(--line);color:var(--text);
-         border-radius:10px;padding:10px;font-size:14px}
-  label.lbl{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
-  #go{width:100%;padding:16px;border:0;border-radius:14px;cursor:pointer;font-size:18px;font-weight:800;
-      color:#06121f;background:linear-gradient(90deg,var(--cyan),var(--amber));transition:.15s}
-  #go:hover{filter:brightness(1.1)} #go:disabled{opacity:.45;cursor:wait}
-  .barwrap{background:#0a141f;border:1px solid var(--line);border-radius:999px;height:18px;overflow:hidden}
-  .bar{height:100%;width:0%;background:linear-gradient(90deg,var(--sky),var(--cyan),var(--amber));
-       transition:width .6s}
-  #stage{margin-top:10px;color:var(--muted);font-size:14px;min-height:20px}
-  #err{display:none;background:#2a1215;border:1px solid #7f1d1d;color:#fecaca;border-radius:12px;
-       padding:14px;font-size:14px;white-space:pre-wrap}
+
+  /* ---------- tone orbs ---------- */
+  .tones{display:flex;flex-wrap:wrap;gap:10px}
+  .tone{display:inline-flex;align-items:center;gap:10px;padding:8px 16px 8px 9px;border-radius:999px;
+    border:1px solid rgba(148,197,255,.18);background:rgba(8,16,28,.6);cursor:pointer;
+    font-size:13.5px;font-weight:600;color:#c9d9ea;user-select:none;position:relative;
+    transition:transform .3s var(--spring),border-color .25s,box-shadow .3s,color .25s,background .25s}
+  .tone:hover{transform:translateY(-2px);border-color:rgba(125,211,252,.55);color:#fff;
+    box-shadow:0 12px 24px -12px rgba(56,189,248,.55)}
+  .tone .sw{width:30px;height:30px;border-radius:50%;flex:none;position:relative;
+    border:1px solid rgba(255,255,255,.28);
+    box-shadow:inset 0 3px 6px rgba(255,255,255,.5),inset 0 -5px 9px rgba(0,0,0,.4),0 6px 14px -5px rgba(0,0,0,.7);
+    transition:transform .3s var(--spring)}
+  .tone:hover .sw{transform:scale(1.12) rotate(-6deg)}
+  .tone.sel{border-color:rgba(251,191,36,.9);color:#fff;
+    background:linear-gradient(120deg,rgba(245,158,11,.16),rgba(217,70,239,.10)),rgba(10,18,30,.75);
+    box-shadow:0 0 0 2px rgba(245,158,11,.35),0 14px 30px -12px rgba(245,158,11,.6);
+    transform:translateY(-2px)}
+  .tone.sel .sw{transform:scale(1.14)}
+  .tone.sel::after{content:"✓";margin-left:2px;width:19px;height:19px;border-radius:50%;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:900;
+    color:#1a1000;background:linear-gradient(135deg,var(--amber2),var(--amber));
+    box-shadow:0 4px 10px -3px rgba(245,158,11,.8);animation:pop .4s var(--spring) both}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  .hexrow{display:flex;align-items:center;gap:12px;margin-top:18px;color:var(--muted);
+    font-size:13.5px;flex-wrap:wrap}
+  .hexrow input[type=color]{width:52px;height:38px;border:1px solid rgba(148,197,255,.3);
+    border-radius:12px;background:rgba(8,16,28,.6);padding:4px;cursor:pointer;flex:none;
+    transition:transform .3s var(--spring),box-shadow .3s}
+  .hexrow input[type=color]:hover{transform:translateY(-2px) scale(1.04);
+    box-shadow:0 12px 24px -12px rgba(245,158,11,.65)}
+  .hexrow input[type=text]{width:118px;font-family:Consolas,"Cascadia Mono",monospace;
+    letter-spacing:.06em;text-transform:uppercase;padding:10px 13px}
+  #hexState{font-style:italic;color:var(--faint)}
+
+  /* ---------- segmented aspect control (sliding thumb, pure CSS) ---------- */
+  .seg{position:relative;display:flex;border:1px solid rgba(148,197,255,.2);border-radius:15px;
+    background:rgba(6,12,22,.72);padding:5px;gap:4px;isolation:isolate}
+  .seg::before{content:"";position:absolute;top:5px;bottom:5px;left:5px;z-index:0;border-radius:11px;
+    width:calc((100% - 18px)/3);
+    background:linear-gradient(120deg,var(--sky),var(--cyan) 60%,#67e8f9);
+    box-shadow:0 10px 24px -8px rgba(34,211,238,.75),inset 0 1px 0 rgba(255,255,255,.55);
+    transition:transform .45s var(--spring)}
+  .seg:has(button:nth-child(2).sel)::before{transform:translateX(calc(100% + 4px))}
+  .seg:has(button:nth-child(3).sel)::before{transform:translateX(calc(200% + 8px))}
+  .seg button{position:relative;z-index:1;flex:1;background:transparent;color:var(--muted);border:0;
+    padding:11px 4px;cursor:pointer;font-size:13.5px;font-weight:700;font-family:inherit;
+    border-radius:11px;transition:color .3s var(--ease);white-space:nowrap}
+  .seg button:hover{color:#dff3ff}
+  .seg button.sel{color:#04222e}
+  @media(max-width:420px){.seg button{font-size:12px;padding:10px 2px}}
+
+  /* ---------- generate button ---------- */
+  #go{position:relative;width:100%;padding:20px 18px;border:0;border-radius:20px;cursor:pointer;
+    overflow:hidden;font-size:clamp(17px,4.6vw,20px);font-weight:900;letter-spacing:.02em;
+    font-family:inherit;color:#07131f;
+    background:linear-gradient(100deg,var(--cyan),var(--sky) 26%,var(--violet) 55%,var(--magenta) 78%,var(--amber));
+    background-size:230% 100%;animation:goFlow 6s ease-in-out infinite;
+    box-shadow:0 22px 48px -14px rgba(139,92,246,.65),0 10px 28px -10px rgba(34,211,238,.6),
+      inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(0,0,0,.18);
+    transition:transform .3s var(--spring),box-shadow .35s var(--ease),filter .25s;
+    animation:goFlow 6s ease-in-out infinite,rise .9s var(--spring) .38s both}
+  @keyframes goFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+  #go::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.5) 50%,transparent 70%);
+    transform:translateX(-130%)}
+  #go:hover:not(:disabled){transform:translateY(-3px) scale(1.008);filter:brightness(1.07);
+    box-shadow:0 30px 60px -16px rgba(217,70,239,.6),0 14px 34px -10px rgba(34,211,238,.7),
+      inset 0 1px 0 rgba(255,255,255,.65)}
+  #go:hover:not(:disabled)::after{transform:translateX(130%);transition:transform .85s var(--ease)}
+  #go:active:not(:disabled){transform:translateY(0) scale(.985)}
+  #go:disabled{opacity:.55;cursor:wait;filter:saturate(.6)}
+
+  /* ---------- progress ---------- */
+  #progressCard{margin-top:20px}
+  .proghead{display:flex;align-items:baseline;justify-content:space-between;gap:14px}
+  #barPct{font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;
+    background:linear-gradient(100deg,var(--cyan),var(--violet),var(--amber));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    -webkit-text-fill-color:transparent}
+  .barwrap{position:relative;background:rgba(6,12,22,.8);border:1px solid rgba(148,197,255,.2);
+    border-radius:999px;height:22px;overflow:hidden;margin-top:14px;
+    box-shadow:inset 0 3px 8px rgba(0,0,0,.65)}
+  .bar{position:relative;height:100%;width:0%;border-radius:999px;overflow:hidden;
+    background:linear-gradient(90deg,var(--sky),var(--cyan) 38%,var(--violet) 72%,var(--amber));
+    background-size:200% 100%;animation:goFlow 3.2s linear infinite;
+    box-shadow:0 0 22px rgba(56,189,248,.75),inset 0 1px 0 rgba(255,255,255,.65);
+    transition:width .7s var(--ease)}
+  .bar::after{content:"";position:absolute;inset:0;
+    background:repeating-linear-gradient(115deg,rgba(255,255,255,.28) 0 12px,transparent 12px 26px);
+    animation:stripes .8s linear infinite}
+  @keyframes stripes{from{background-position:0 0}to{background-position:32px 0}}
+  #stage{margin-top:13px;color:#b9cee2;font-size:14.5px;min-height:22px;line-height:1.6}
+  #stage::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;
+    margin-right:9px;background:var(--cyan);vertical-align:1px;
+    box-shadow:0 0 0 0 rgba(34,211,238,.55);animation:dotPulse 1.6s ease-out infinite}
+
+  /* ---------- error + result ---------- */
+  #err{display:none;background:linear-gradient(160deg,rgba(127,29,29,.42),rgba(60,10,16,.55));
+    border:1px solid rgba(248,113,113,.5);color:#fecaca;border-radius:18px;padding:17px 19px;
+    font-size:14px;line-height:1.7;white-space:pre-wrap;margin-bottom:20px;
+    box-shadow:0 20px 44px -18px rgba(220,38,38,.55);backdrop-filter:blur(12px);
+    -webkit-backdrop-filter:blur(12px);animation:rise .6s var(--spring) both}
   #result{display:none}
-  #result video{width:100%;border-radius:12px;background:#000}
-  .dl{display:inline-block;margin-top:14px;padding:12px 22px;border-radius:10px;font-weight:700;
-      background:var(--amber);color:#1a1000;text-decoration:none}
-  footer{color:var(--muted);text-align:center;font-size:12.5px;margin-top:8px;line-height:1.7}
-  /* --- access lock overlay --- */
-  #lockOverlay{position:fixed;inset:0;background:rgba(4,8,14,.88);backdrop-filter:blur(6px);
-    display:none;align-items:center;justify-content:center;z-index:50;padding:18px}
+  .player{position:relative;border-radius:18px;padding:6px;
+    background:linear-gradient(140deg,rgba(34,211,238,.55),rgba(139,92,246,.5) 48%,rgba(245,158,11,.55));
+    box-shadow:0 30px 64px -22px rgba(56,189,248,.55)}
+  #result video{width:100%;display:block;border-radius:13px;background:#000}
+  .dl{display:inline-flex;align-items:center;gap:9px;margin-top:18px;padding:14px 28px;
+    border-radius:15px;font-weight:900;font-size:15.5px;text-decoration:none;color:#1a1000;
+    background:linear-gradient(120deg,var(--amber2),var(--amber) 55%,#ea580c);
+    box-shadow:0 18px 38px -12px rgba(245,158,11,.75),inset 0 1px 0 rgba(255,255,255,.6);
+    transition:transform .3s var(--spring),box-shadow .3s var(--ease),filter .25s}
+  .dl:hover{transform:translateY(-3px);filter:brightness(1.06);
+    box-shadow:0 26px 48px -14px rgba(245,158,11,.85),inset 0 1px 0 rgba(255,255,255,.65)}
+  .dl:active{transform:scale(.97)}
+  footer{color:var(--faint);text-align:center;font-size:12.5px;margin-top:26px;line-height:1.85;
+    animation:rise .9s var(--spring) .5s both}
+  footer .flogo{font-weight:800;letter-spacing:.22em;color:var(--muted);font-size:11.5px}
+
+  /* ---------- access lock overlay ---------- */
+  #lockOverlay{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+    padding:18px;background:rgba(3,6,12,.72);backdrop-filter:blur(14px) saturate(130%);
+    -webkit-backdrop-filter:blur(14px) saturate(130%)}
   #lockOverlay.show{display:flex}
-  .lockbox{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);
-    border-radius:18px;padding:30px 26px;max-width:380px;width:100%;text-align:center}
-  .lockbox .big{font-size:38px}
-  .lockbox h2{margin:8px 0 4px}
-  .lockbox p{color:var(--muted);font-size:13.5px;margin:4px 0 16px}
-  .lockbox input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);
-    background:#0a141f;color:var(--text);font-size:16px;text-align:center}
-  .lockbox button{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;cursor:pointer;
-    background:linear-gradient(90deg,var(--sky),var(--cyan));color:#04222e;font-weight:800;font-size:15px}
-  .lockbox .lerr{color:var(--bad);font-size:13px;min-height:18px;margin-top:10px}
+  .lockbox{position:relative;width:100%;max-width:400px;text-align:center;border-radius:28px;
+    padding:38px 30px 30px;background:var(--glass);border:1px solid var(--glass-line);
+    box-shadow:0 40px 90px -24px rgba(0,0,0,.85),0 0 70px -22px rgba(56,189,248,.55);
+    backdrop-filter:blur(20px) saturate(150%);-webkit-backdrop-filter:blur(20px) saturate(150%);
+    animation:lockIn .7s var(--spring) both}
+  .lockbox::before{content:"";position:absolute;inset:0 0 auto 0;height:1px;border-radius:28px;
+    background:linear-gradient(90deg,transparent,rgba(190,230,255,.6),transparent)}
+  @keyframes lockIn{from{opacity:0;transform:translateY(30px) scale(.96)}to{opacity:1;transform:none}}
+  .lockbox.shake{animation:shake .5s var(--ease)}
+  @keyframes shake{0%,100%{transform:translateX(0)}18%{transform:translateX(-11px)}
+    38%{transform:translateX(10px)}58%{transform:translateX(-7px)}78%{transform:translateX(5px)}}
+  .lockbox .big{width:78px;height:78px;margin:0 auto 6px;position:relative;color:#a5e8ff;
+    border-radius:24px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,rgba(56,189,248,.26),rgba(139,92,246,.2));
+    border:1px solid rgba(125,211,252,.4);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 18px 38px -14px rgba(56,189,248,.65)}
+  .lockbox .big svg{width:36px;height:36px}
+  .lockbox .big::before,.lockbox .big::after{content:"";position:absolute;inset:-9px;
+    border-radius:30px;border:1.5px solid rgba(34,211,238,.45);animation:ring 2.8s ease-out infinite}
+  .lockbox .big::after{animation-delay:1.4s}
+  @keyframes ring{0%{transform:scale(.92);opacity:.9}100%{transform:scale(1.28);opacity:0}}
+  .lockbox h2{margin:14px 0 6px;font-size:25px;font-weight:900;letter-spacing:.1em}
+  .lockbox h2 .z{color:var(--cyan)} .lockbox h2 .s{color:var(--amber2)}
+  .lockbox p{color:var(--muted);font-size:13.5px;line-height:1.7;margin:4px 0 16px}
+  .hintbox{background:linear-gradient(150deg,rgba(6,60,38,.55),rgba(4,36,24,.6));
+    border:1px solid rgba(52,211,153,.45);border-radius:16px;padding:14px 16px;color:#bbf7d0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 14px 30px -16px rgba(52,211,153,.6)}
+  .hintbox b.pw{font-size:19px;letter-spacing:.05em;color:#ecfdf5}
+  .hintbox .small{font-size:12px;color:#8fd8b4}
+  .lockbox input{width:100%;padding:15px 16px;border-radius:15px;font-size:16.5px;text-align:center;
+    letter-spacing:.14em;background:var(--field);border:1px solid rgba(148,197,255,.24);
+    color:var(--ink);font-family:inherit;outline:none;
+    transition:border-color .25s,box-shadow .25s}
+  .lockbox input:focus{border-color:rgba(34,211,238,.85);
+    box-shadow:0 0 0 4px rgba(34,211,238,.18),0 12px 28px -14px rgba(34,211,238,.65)}
+  .lockbox button{position:relative;width:100%;margin-top:14px;padding:15px;border:0;border-radius:15px;
+    cursor:pointer;overflow:hidden;font-family:inherit;font-weight:900;font-size:16px;color:#04222e;
+    background:linear-gradient(100deg,var(--sky),var(--cyan) 55%,#67e8f9);
+    box-shadow:0 18px 38px -13px rgba(34,211,238,.75),inset 0 1px 0 rgba(255,255,255,.65);
+    transition:transform .3s var(--spring),filter .25s,box-shadow .3s}
+  .lockbox button:hover{transform:translateY(-2px);filter:brightness(1.07)}
+  .lockbox button:active{transform:scale(.98)}
+  .lockbox .lerr{color:var(--bad);font-size:13px;min-height:19px;margin-top:11px;font-weight:600}
+
+  @media(max-width:640px){
+    .wrap{padding:30px 14px 48px}
+    .card{padding:21px 18px 19px;border-radius:20px}
+    .mark{width:64px;height:64px}
+    #barPct{font-size:27px}
+    .lockbox{padding:32px 22px 26px}
+  }
+  @media(prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;
+      transition-duration:.001s!important}
+    html{scroll-behavior:auto}
+  }
 </style>
 </head>
 <body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<canvas id="bgfx" aria-hidden="true"></canvas>
+<div class="grain" aria-hidden="true"></div>
+<div class="vignette" aria-hidden="true"></div>
+
 <div id="lockOverlay">
   <div class="lockbox">
-    <div class="big">🔐</div>
-    <h2>Zobvia Studio</h2>
+    <div class="big">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4.5" y="10.5" width="15" height="9.5" rx="2.6"/>
+        <path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/>
+        <circle cx="12" cy="15.4" r="1.7" fill="currentColor" stroke="none"/>
+        <path d="M12 16.6v1.6"/>
+      </svg>
+    </div>
+    <h2><span class="z">ZOBVIA</span> <span class="s">STUDIO</span></h2>
     <p>এই app টা password-protected। ব্যবহার করতে access password দাও।<br>
        This app is password-protected — enter the access password to continue.</p>
-    <p style="background:#0a2a1a;border:1px solid #14532d;border-radius:10px;padding:10px 12px;color:#bbf7d0">
-      🔑 Password টা হলো লেখকের GitHub username: <b style="font-size:17px">zobaerio</b><br>
-      <span style="font-size:12px">The password is the author's GitHub username — <b>zobaerio</b> (also printed in the README).</span></p>
+    <p class="hintbox">
+      🔑 Password টা হলো লেখকের GitHub username: <b class="pw">zobaerio</b><br>
+      <span class="small">The password is the author's GitHub username — <b>zobaerio</b> (also printed in the README).</span></p>
     <input id="lockPw" type="password" placeholder="Access password" autocomplete="current-password">
     <button id="lockBtn">Unlock — খুলো</button>
     <div class="lerr" id="lockErr"></div>
   </div>
 </div>
+
 <div class="wrap">
   <header>
+    <div class="mark" aria-hidden="true">
+      <svg viewBox="0 0 96 96">
+        <defs>
+          <linearGradient id="markGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#22d3ee"/>
+            <stop offset=".52" stop-color="#8b5cf6"/>
+            <stop offset="1" stop-color="#f59e0b"/>
+          </linearGradient>
+          <linearGradient id="markSheen" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffffff" stop-opacity=".38"/>
+            <stop offset=".55" stop-color="#ffffff" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <rect x="6" y="6" width="84" height="84" rx="24" fill="url(#markGrad)"/>
+        <rect x="6" y="6" width="84" height="84" rx="24" fill="url(#markSheen)"/>
+        <rect x="6.75" y="6.75" width="82.5" height="82.5" rx="23.2" fill="none" stroke="#ffffff" stroke-opacity=".45" stroke-width="1.5"/>
+        <path d="M40 31.5v33c0 3.4 3.7 5.5 6.6 3.7l25-16.5c2.7-1.8 2.7-5.6 0-7.4l-25-16.5c-2.9-1.8-6.6.3-6.6 3.7z" fill="#ffffff"/>
+      </svg>
+    </div>
     <div class="logo"><span class="z">ZOBVIA</span> <span class="s">STUDIO</span></div>
     <div class="tag">Voice + SRT upload করলেই ready video — শুধু একটা প্রশ্ন: কোন রঙ? 🎨</div>
+    <div><span class="pill"><span class="dot"></span>Local Studio · আপনার নিজের মেশিনে চলে</span></div>
   </header>
 
   <div class="card">
-    <h2>1 · Files — ফাইল দাও</h2>
+    <h2><span class="step">1</span>Files — ফাইল দাও</h2>
     <p class="hint">SRT ফাইলটাই আসল — ওটা থেকেই সব scene তৈরি হয়। Voice দিলে ভিডিওতে তোমার কণ্ঠ বসবে;
        voice না দিলেও video হবে (শুধু SFX sound)।</p>
     <div class="drops">
       <div class="drop" id="dropSrt" tabindex="0">
-        <div class="icon">📄</div>
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/>
+            <path d="M14 3v5h5"/>
+            <path d="M8.5 13h7M8.5 16.5h4.5"/>
+          </svg>
+        </div>
         <div class="t">SRT Subtitle — .srt ফাইল</div>
         <div class="s">Drag &amp; drop অথবা click করে বেছে নাও</div>
         <div class="fname" id="nameSrt"></div>
         <input type="file" id="fileSrt" accept=".srt" hidden>
       </div>
       <div class="drop" id="dropVoice" tabindex="0">
-        <div class="icon">🎙️</div>
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="9" y="2.8" width="6" height="11.4" rx="3"/>
+            <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0"/>
+            <path d="M12 18v3.2M8.6 21.2h6.8"/>
+          </svg>
+        </div>
         <div class="t">Voice — ভয়েস ফাইল (optional)</div>
         <div class="s">MP3 / WAV / M4A — Drag &amp; drop অথবা click</div>
         <div class="fname" id="nameVoice"></div>
         <input type="file" id="fileVoice" accept="audio/*,.mp4,.m4a,.opus" hidden>
       </div>
     </div>
-    <p class="hint" id="capLine" style="margin-top:12px">ℹ️ ক্ষমতা যাচাই হচ্ছে…</p>
-    <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:14px">
-      <h2 style="font-size:15px">✍️ SRT নেই? Script লিখে দাও — SRT আমরাই বানাব</h2>
+    <p class="hint" id="capLine">ℹ️ ক্ষমতা যাচাই হচ্ছে…</p>
+    <div class="divider">
+      <h2 style="font-size:16px">✍️ SRT নেই? Script লিখে দাও — SRT আমরাই বানাব</h2>
       <p class="hint">তোমার বলা কথাগুলো এখানে লিখে/পেস্ট করলেই হবে — প্রতি লাইন একটা করে subtitle হবে,
          আর timing বসবে voice-এর দৈর্ঘ্য অনুযায়ী। Voice না দিলে নিচে duration (সেকেন্ড) লিখে দাও।</p>
-      <textarea id="scriptText" rows="5" placeholder="এখানে তোমার script লেখো — প্রতি লাইনে একটা বাক্য…"
-        style="width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0a141f;color:var(--text);font-size:14.5px"></textarea>
-      <div class="row2" style="margin-top:10px">
+      <textarea id="scriptText" rows="5" placeholder="এখানে তোমার script লেখো — প্রতি লাইনে একটা বাক্য…"></textarea>
+      <div class="row2" style="margin-top:14px">
         <div>
           <label class="lbl">Duration সেকেন্ডে (শুধু voice না থাকলে)</label>
-          <input type="number" id="scriptDuration" min="5" max="3600" placeholder="যেমন: 45"
-            style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a141f;color:var(--text)">
+          <input type="number" id="scriptDuration" min="5" max="3600" placeholder="যেমন: 45">
         </div>
         <div>
           <label class="lbl">Voice-এর ভাষা (শুধু voice থেকে SRT বানালে)</label>
-          <select id="langSel" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:#0a141f;color:var(--text)">
+          <select id="langSel">
             <option value="bn" selected>বাংলা (Bengali)</option>
             <option value="en">English</option>
           </select>
@@ -147,7 +462,7 @@
   </div>
 
   <div class="card">
-    <h2>2 · Colour — একটাই প্রশ্ন: কোন রঙ? 🎨</h2>
+    <h2><span class="step">2</span>Colour — একটাই প্রশ্ন: কোন রঙ? 🎨</h2>
     <p class="hint">একটা tone বেছে নাও, অথবা নিজের পছন্দের hex রঙ দাও (hex দিলে সেটাই জিতবে)।</p>
     <div class="tones" id="tones"></div>
     <div class="hexrow">
@@ -159,7 +474,7 @@
   </div>
 
   <div class="card">
-    <h2>3 · Format — ফরম্যাট</h2>
+    <h2><span class="step">3</span>Format — ফরম্যাট</h2>
     <div class="row2">
       <div>
         <label class="lbl">Aspect ratio — আকার</label>
@@ -185,8 +500,11 @@
 
   <button id="go">🎬 Generate Video — ভিডিও বানাও</button>
 
-  <div class="card" id="progressCard" style="display:none;margin-top:18px">
-    <h2>⏳ Progress — হচ্ছে…</h2>
+  <div class="card" id="progressCard" style="display:none">
+    <div class="proghead">
+      <h2 style="margin:0">⏳ Progress — হচ্ছে…</h2>
+      <div id="barPct">0%</div>
+    </div>
     <div class="barwrap"><div class="bar" id="bar"></div></div>
     <div id="stage">…</div>
   </div>
@@ -195,11 +513,12 @@
 
   <div class="card" id="result">
     <h2>✅ Done — তোমার ভিডিও ready!</h2>
-    <video id="vid" controls playsinline></video>
-    <br><a class="dl" id="dl" href="#" download="zobvia-video.mp4">⬇ Download MP4</a>
+    <div class="player"><video id="vid" controls playsinline></video></div>
+    <a class="dl" id="dl" href="#" download="zobvia-video.mp4">⬇ Download MP4</a>
   </div>
 
   <footer>
+    <div class="flogo">ZOBVIA STUDIO</div>
     Zobvia Studio (prototype) — local app, runs on your own machine.<br>
     একটা করে job চলে (render ভারী কাজ) · 45 সেকেন্ডের video-তে প্রায় 2.5–4 মিনিট লাগে · jobs queue-তে থাকে।
   </footer>
@@ -347,6 +666,89 @@ go.onclick = async ()=>{
 };
 function showErr(msg){ err.textContent = msg; err.style.display = "block"; }
 function reset(){ go.disabled = false; go.textContent = "🎬 Generate Video — ভিডিও বানাও"; }
+</script>
+<script>
+/* ============================================================
+   Decorative layer only (redesign v2). Reads existing UI state
+   and paints effects; never touches endpoints, IDs or job logic.
+   ============================================================ */
+(function(){
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* progress % readout mirrors the bar width the app already sets */
+  var barEl = document.getElementById("bar"), pctEl = document.getElementById("barPct");
+  if(barEl && pctEl){
+    var syncPct = function(){
+      var w = parseFloat(barEl.style.width) || 0;
+      pctEl.textContent = Math.round(Math.min(100, Math.max(0, w))) + "%";
+    };
+    new MutationObserver(syncPct).observe(barEl, {attributes:true, attributeFilter:["style"]});
+    syncPct();
+  }
+
+  /* lock card shakes when the app writes an error message */
+  var lockErrEl = document.getElementById("lockErr"),
+      lockBox = document.querySelector(".lockbox");
+  if(lockErrEl && lockBox && !reduced){
+    new MutationObserver(function(){
+      if(lockErrEl.textContent.trim()){
+        lockBox.classList.remove("shake");
+        void lockBox.offsetWidth; /* restart animation */
+        lockBox.classList.add("shake");
+      }
+    }).observe(lockErrEl, {childList:true, characterData:true, subtree:true});
+  }
+
+  /* ambient particle field */
+  var cv = document.getElementById("bgfx");
+  if(!cv || reduced) return;
+  var ctx = cv.getContext("2d"), W = 0, H = 0, parts = [], raf = null;
+  var COLORS = ["34,211,238", "139,92,246", "217,70,239", "245,158,11", "125,211,252"];
+  function resize(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    cv.style.width = W + "px"; cv.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var n = Math.min(85, Math.max(34, Math.round(W * H / 26000)));
+    parts = [];
+    for(var i = 0; i < n; i++){
+      parts.push({
+        x: Math.random() * W, y: Math.random() * H,
+        r: .8 + Math.random() * 2.1,
+        vx: (Math.random() - .5) * .16, vy: -(.05 + Math.random() * .22),
+        c: COLORS[i % COLORS.length],
+        ph: Math.random() * Math.PI * 2, sp: .004 + Math.random() * .012
+      });
+    }
+  }
+  function frame(t){
+    ctx.clearRect(0, 0, W, H);
+    for(var i = 0; i < parts.length; i++){
+      var p = parts[i];
+      p.x += p.vx + Math.sin(t * .0004 + p.ph) * .12;
+      p.y += p.vy;
+      if(p.y < -6){ p.y = H + 6; p.x = Math.random() * W; }
+      if(p.x < -6) p.x = W + 6; else if(p.x > W + 6) p.x = -6;
+      var a = .22 + .5 * (0.5 + 0.5 * Math.sin(p.ph + t * p.sp));
+      var g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
+      g.addColorStop(0, "rgba(" + p.c + "," + (a * .85).toFixed(3) + ")");
+      g.addColorStop(1, "rgba(" + p.c + ",0)");
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255," + (a * .8).toFixed(3) + ")";
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * .55, 0, Math.PI * 2); ctx.fill();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  resize();
+  window.addEventListener("resize", resize);
+  raf = requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", function(){
+    if(document.hidden){ if(raf) cancelAnimationFrame(raf); raf = null; }
+    else if(!raf){ raf = requestAnimationFrame(frame); }
+  });
+})();
 </script>
 </body>
 </html>
