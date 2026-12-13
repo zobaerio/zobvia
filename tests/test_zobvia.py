@@ -771,6 +771,10 @@ class TestCreateVideoV14(unittest.TestCase):
         self.assertIn('shutil.which("npm")', create)
         self.assertNotIn('["npx",', create)
         self.assertNotIn('["npm",', create)
+        # Missing node_modules must fail with instructions, not a
+        # raw Node MODULE_NOT_FOUND stack trace.
+        self.assertIn('"node_modules" / "@remotion" / "renderer"', server)
+        self.assertIn("Video engine install hoy ni", server)
 
 
 if __name__ == "__main__":

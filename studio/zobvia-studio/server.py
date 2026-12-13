@@ -451,6 +451,11 @@ export const sceneAccent = (index: number): string =>
 
 def render_with_progress(job, composition, out_name):
     """Run remotion render, streaming lines to update job progress."""
+    if not (RENDER_APP / "node_modules" / "@remotion" / "renderer").is_dir():
+        raise RuntimeError(
+            "Video engine install hoy ni (node_modules nai) — ei "
+            "folder-er INSTALL.bat chaliye 'Install complete' porjonto "
+            "opekkha koro, tarpor abar Generate dao.")
     cmd = [_tool("npx"), "remotion", "render", composition,
            f"out/{out_name}"]
     proc = subprocess.Popen(
