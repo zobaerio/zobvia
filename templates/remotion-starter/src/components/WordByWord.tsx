@@ -130,8 +130,9 @@ export const WordByWord: React.FC<WordByWordProps> = ({
           config: { damping: 18, stiffness: 160, mass: 0.7 },
           durationInFrames: 14 + Math.min(graphemeCount, 6),
         });
-        const translateY = interpolate(settle, [0, 1], [26, 0]);
-        const scale = interpolate(settle, [0, 1], [0.96, 1]);
+        const translateY = interpolate(settle, [0, 1], [30, 0]);
+        const scale = interpolate(settle, [0, 1], [0.94, 1]);
+        const blur = interpolate(opacity, [0, 1], [7, 0]);
 
         const wordColor = accentSet.has(word)
           ? theme.accent
@@ -147,6 +148,9 @@ export const WordByWord: React.FC<WordByWordProps> = ({
                 transform: `translateY(${translateY}px) scale(${scale})`,
                 color: wordColor,
                 whiteSpace: "pre",
+                filter: blur > 0.1 ? `blur(${blur}px)` : undefined,
+                textShadow:
+                  "0 4px 22px rgba(0,0,0,0.45)",
               }}
             >
               {word}

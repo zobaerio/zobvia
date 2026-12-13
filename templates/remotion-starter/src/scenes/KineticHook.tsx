@@ -37,9 +37,10 @@ export const KineticHook: React.FC<SceneProps> = ({ scene }) => {
           style={{
             marginTop: 44 * s,
             width: barWidth,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: theme.accent,
+            height: 10 * s,
+            borderRadius: 5 * s,
+            background: `linear-gradient(90deg, ${theme.accent}, ${theme.accent3}, ${theme.accent2})`,
+            boxShadow: `0 0 ${30 * s}px ${theme.accent}88`,
           }}
         />
       </div>

@@ -725,10 +725,37 @@ class TestCreateVideoV14(unittest.TestCase):
         bar_src = bar.read_text(encoding="utf-8")
         self.assertIn("linear-gradient", bar_src)
         self.assertIn("accent3", bar_src)
+        # Cinematic stage: continuous backdrop, no hard cuts, SFX
+        # ducked under the voice, intro/outro fades.
+        backdrop = starter / "components" / "CinematicBackdrop.tsx"
+        self.assertTrue(backdrop.is_file())
+        self.assertIn("CinematicBackdrop", main)
+        self.assertIn("volume={event.kind", main)
+        transitions = (starter / "components" / "transitions.tsx").read_text(
+            encoding="utf-8")
+        self.assertIn("Soft cut", transitions)
+        self.assertIn("durationInFrames", transitions)
         theme = (starter / "theme.ts").read_text(encoding="utf-8")
         self.assertIn("accent2", theme)
         self.assertIn("accent3", theme)
         self.assertIn("sceneAccent", theme)
+
+
+    def test_studio_audio_polish_source(self):
+        # Studio copy inside the repo: lossless WAV voice chain,
+        # ducked music bed, two-pass loudnorm, 48 kHz AAC 256k —
+        # and none of the old lossy/widening path remains.
+        server = (ROOT / "studio" / "zobvia-studio" / "server.py").read_text(
+            encoding="utf-8")
+        self.assertIn("VOICE_CHAIN", server)
+        self.assertIn("afftdn", server)
+        self.assertIn("acompressor", server)
+        self.assertIn("pcm_s16le", server)
+        self.assertIn("sidechaincompress", server)
+        self.assertIn("measured_I", server)
+        self.assertIn('"256k"', server)
+        self.assertNotIn("libmp3lame", server)
+        self.assertNotIn("extrastereo", server)
 
 
 if __name__ == "__main__":

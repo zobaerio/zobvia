@@ -86,16 +86,31 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
             })
           : 0;
       const activeScale = 1 + 0.12 * pop;
+      const entrance = interpolate(frame, [0, 8], [0, 1], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
       return (
-        <div style={wrapperStyle}>
+        <div
+          style={{
+            ...wrapperStyle,
+            opacity: entrance,
+            transform: `translateY(${(1 - entrance) * 18 * s}px)`,
+          }}
+        >
           <div
             style={{
               fontSize: 54 * s,
               fontWeight: 700,
-              lineHeight: 1.35,
+              lineHeight: 1.4,
               color: theme.fg,
               textShadow: strokeShadow,
               maxWidth: "92%",
+              backgroundColor: "rgba(6, 10, 18, 0.55)",
+              border: `1px solid ${theme.accent}44`,
+              borderRadius: 22 * s,
+              padding: `${16 * s}px ${30 * s}px`,
+              boxShadow: `0 ${18 * s}px ${50 * s}px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.12)`,
             }}
           >
             {words.map((word, i) => (
@@ -105,10 +120,24 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
                     display: "inline-block",
                     color:
                       i === activeIndex
-                        ? theme.accent
+                        ? theme.bg
                         : keywords.has(i)
                           ? theme.accent2
                           : theme.fg,
+                    background:
+                      i === activeIndex
+                        ? `linear-gradient(120deg, ${theme.accent}, ${theme.accent3})`
+                        : "transparent",
+                    borderRadius: 12 * s,
+                    padding:
+                      i === activeIndex
+                        ? `${1 * s}px ${12 * s}px`
+                        : `${1 * s}px 0px`,
+                    boxShadow:
+                      i === activeIndex
+                        ? `0 0 ${26 * s}px ${theme.accent}77`
+                        : "none",
+                    opacity: i < activeIndex ? 0.92 : i === activeIndex ? 1 : 0.78,
                     transform:
                       i === activeIndex
                         ? `scale(${activeScale})`
@@ -188,6 +217,9 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
               color: "#FFFFFF",
               textShadow: strokeShadow,
               maxWidth: "88%",
+              backgroundColor: "rgba(6, 10, 18, 0.45)",
+              borderRadius: 18 * s,
+              padding: `${12 * s}px ${26 * s}px`,
             }}
           >
             {text}
@@ -204,7 +236,9 @@ export const CaptionRenderer: React.FC<CaptionRendererProps> = ({
               fontWeight: 700,
               lineHeight: 1.4,
               color: "#FFFFFF",
-              backgroundColor: "rgba(0,0,0,0.75)",
+              background: `linear-gradient(140deg, rgba(6,10,18,0.82), ${theme.accent}33)`,
+              border: `1px solid ${theme.accent}55`,
+              boxShadow: `0 ${18 * s}px ${50 * s}px rgba(0,0,0,0.45)`,
               padding: `${18 * s}px ${28 * s}px`,
               borderRadius: 14,
               maxWidth: "88%",

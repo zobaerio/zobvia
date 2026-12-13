@@ -101,7 +101,6 @@ export const GlassShowcaseScene: React.FC<SceneProps> = ({ scene }) => {
                 flexGrow: 1,
                 background:
                   "linear-gradient(135deg, rgba(255,255,255,0.16), rgba(255,255,255,0.05))",
-                backdropFilter: "blur(20px)",
                 WebkitBackdropFilter: "blur(20px)",
                 border: "1px solid rgba(255,255,255,0.35)",
                 borderRadius: 28 * s,

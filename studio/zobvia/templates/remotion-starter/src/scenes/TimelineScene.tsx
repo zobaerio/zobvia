@@ -55,7 +55,8 @@ export const TimelineScene: React.FC<SceneProps> = ({ scene }) => {
               bottom: 0,
               left: 0,
               width: `${lineProgress * 100}%`,
-              backgroundColor: theme.accent,
+              background: `linear-gradient(90deg, ${theme.accent}, ${theme.accent2}, ${theme.accent3})`,
+              boxShadow: `0 0 ${22 * s}px ${theme.accent2}88`,
               borderRadius: 3,
             }}
           />
@@ -92,8 +93,13 @@ export const TimelineScene: React.FC<SceneProps> = ({ scene }) => {
                     width: 48 * s,
                     height: 48 * s,
                     borderRadius: "50%",
-                    backgroundColor: active ? theme.accent : theme.bg,
+                    background: active
+                      ? `linear-gradient(145deg, ${theme.accent}, ${theme.accent3})`
+                      : "rgba(10,16,28,0.7)",
                     border: `3px solid ${theme.accent}`,
+                    boxShadow: active
+                      ? `0 0 ${34 * s}px ${theme.accent}88`
+                      : "none",
                     color: active ? theme.bg : theme.accent,
                     display: "flex",
                     alignItems: "center",

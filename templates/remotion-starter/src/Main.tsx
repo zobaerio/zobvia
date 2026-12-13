@@ -1,5 +1,13 @@
 import React from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile } from "remotion";
+import {
+  AbsoluteFill,
+  Audio,
+  Sequence,
+  interpolate,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
 import { BeforeAfterScene } from "./scenes/BeforeAfterScene";
 import { BentoScene } from "./scenes/BentoScene";
 import { CarouselScene } from "./scenes/CarouselScene";
@@ -30,6 +38,7 @@ import { TutorialScene } from "./scenes/TutorialScene";
 import { ScoreboardScene } from "./scenes/ScoreboardScene";
 import { LyricsScene } from "./scenes/LyricsScene";
 import { CaptionRenderer } from "./components/CaptionRenderer";
+import { CinematicBackdrop } from "./components/CinematicBackdrop";
 import { ProgressBar } from "./components/ProgressBar";
 import { SceneMetaContext } from "./components/SceneShell";
 import { SceneTransition } from "./components/transitions";
@@ -102,10 +111,31 @@ const sfxEvents: SfxEvent[] = (
  */
 export const Main: React.FC = () => {
   const { fps } = timeline;
+  const frame = useCurrentFrame();
+  const { width, height } = useVideoConfig();
+  const s = Math.min(width, height) / 1080;
+  const totalFrames = Math.max(1, Math.round(timeline.totalDuration * fps));
+  // Intro: fade in from black over the first 0.6s. Outro: ease to
+  // black over the last 0.7s so the video ends like a film, not a cut.
+  const introFade = interpolate(frame, [0, fps * 0.6], [1, 0], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  const outroFade = interpolate(
+    frame,
+    [totalFrames - fps * 0.7, totalFrames - 1],
+    [0, 1],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" },
+  );
+  const brandIn = interpolate(frame, [fps * 0.4, fps * 1.1], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
   return (
     <AbsoluteFill
       style={{ backgroundColor: theme.bg, fontFamily: theme.font }}
     >
+      <CinematicBackdrop />
       {timeline.scenes.map((scene, position) => {
         const Scene = PIPELINE_COMPONENTS[scene.pipeline] ?? StatementCard;
         const durationInFrames = Math.max(
@@ -119,7 +149,7 @@ export const Main: React.FC = () => {
             durationInFrames={durationInFrames}
             name={`${scene.index}-${scene.pipeline}`}
           >
-            <SceneTransition type={scene.transition}>
+            <SceneTransition type={scene.transition} durationInFrames={durationInFrames}>
               <SceneMetaContext.Provider
                 value={{ position, total: timeline.scenes.length }}
               >
@@ -143,10 +173,64 @@ export const Main: React.FC = () => {
           }
           name={event.file}
         >
-          <Audio src={staticFile(event.file)} />
+          <Audio
+            src={staticFile(event.file)}
+            volume={event.kind === "transition" ? 0.3 : 0.38}
+          />
         </Sequence>
       ))}
+      {/* Subtle brand mark */}
+      <div
+        style={{
+          position: "absolute",
+          right: 44 * s,
+          bottom: 34 * s,
+          display: "flex",
+          alignItems: "center",
+          gap: 10 * s,
+          opacity: 0.55 * brandIn * (1 - outroFade),
+          zIndex: 25,
+          pointerEvents: "none",
+        }}
+      >
+        <div
+          style={{
+            width: 30 * s,
+            height: 30 * s,
+            borderRadius: 9 * s,
+            background: `linear-gradient(135deg, ${theme.accent}, ${theme.accent3})`,
+            color: theme.bg,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            fontSize: 15 * s,
+            paddingLeft: 2 * s,
+            boxSizing: "border-box",
+          }}
+        >
+          ▶
+        </div>
+        <div
+          style={{
+            fontSize: 21 * s,
+            fontWeight: 700,
+            color: theme.fg,
+            letterSpacing: 0,
+          }}
+        >
+          ZOBVIA
+        </div>
+      </div>
       <ProgressBar />
+      {/* Intro / outro cinematic fades */}
+      <AbsoluteFill
+        style={{
+          backgroundColor: "#000000",
+          opacity: Math.max(introFade, outroFade),
+          pointerEvents: "none",
+          zIndex: 40,
+        }}
+      />
     </AbsoluteFill>
   );
 };

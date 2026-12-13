@@ -1085,10 +1085,6 @@ def main(argv=None):
             "srtDurationSeconds": srt_duration,
             "driftSeconds": drift,
         }
-        if vo_filename.endswith(".wav"):
-            print("Note: voiceover is .wav — PreviewAudio plays voiceover.mp3, "
-                  "so a .wav should be converted or renamed to voiceover.mp3 "
-                  "by the user before previewing with PreviewAudio.")
         if vo_duration is not None and abs(drift) > 1.0:
             print(f"WARNING: voiceover duration ({vo_duration:.3f}s) differs from "
                   f"SRT duration ({srt_duration:.3f}s) by {abs(drift):.3f}s.")
@@ -1127,8 +1123,8 @@ def main(argv=None):
                   f"SRT {voiceover_info['srtDurationSeconds']:.3f}s, "
                   f"drift {voiceover_info['driftSeconds']})")
             if voiceover_info["file"].endswith(".wav"):
-                print("  Note: PreviewAudio plays voiceover.mp3 — convert or "
-                      "rename the .wav to voiceover.mp3 before previewing.")
+                print("  Note: lossless .wav voiceover — PreviewAudio plays "
+                      "it directly via VOICEOVER_FILE.")
         print("  Next:    npm install && npx remotion studio")
 
     if args.render:

@@ -15,10 +15,7 @@ export const StatementCard: React.FC<SceneProps> = ({ scene }) => {
   const s = width / 1920;
 
   return (
-    <SceneShell
-      kicker="Statement"
-      style={{ backgroundColor: theme.accentSoft }}
-    >
+    <SceneShell kicker="Statement">
       <div
         style={{
           flex: 1,
@@ -29,10 +26,21 @@ export const StatementCard: React.FC<SceneProps> = ({ scene }) => {
           padding: `0 ${60 * s}px`,
         }}
       >
-        <WordByWord
-          text={scene.text}
-          style={{ fontSize: 96 * s, fontWeight: 700, lineHeight: 1.3 }}
-        />
+        <div
+          style={{
+            padding: `${64 * s}px ${72 * s}px`,
+            borderRadius: 36 * s,
+            background:
+              "linear-gradient(155deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02) 55%)",
+            border: `1px solid ${theme.accent}55`,
+            boxShadow: `0 ${34 * s}px ${90 * s}px rgba(0,0,0,0.5), 0 0 ${70 * s}px ${theme.accent}33, inset 0 1px 0 rgba(255,255,255,0.14)`,
+          }}
+        >
+          <WordByWord
+            text={scene.text}
+            style={{ fontSize: 96 * s, fontWeight: 700, lineHeight: 1.3 }}
+          />
+        </div>
       </div>
     </SceneShell>
   );

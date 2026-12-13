@@ -76,9 +76,9 @@ export const HubSpokeScene: React.FC<SceneProps> = ({ scene }) => {
                 y1={cy}
                 x2={pos.x}
                 y2={pos.y}
-                stroke={theme.accent}
+                stroke={theme.accent2}
                 strokeWidth={3}
-                strokeOpacity={0.65}
+                strokeOpacity={0.8}
                 pathLength={1}
                 strokeDasharray={1}
                 strokeDashoffset={1 - draw}
@@ -96,7 +96,8 @@ export const HubSpokeScene: React.FC<SceneProps> = ({ scene }) => {
             width: 320 * s,
             minHeight: 160 * s,
             borderRadius: theme.radius,
-            backgroundColor: theme.accent,
+            background: `linear-gradient(145deg, ${theme.accent}, ${theme.accent3})`,
+            boxShadow: `0 ${26 * s}px ${70 * s}px rgba(0,0,0,0.5), 0 0 ${60 * s}px ${theme.accent}66, inset 0 2px 0 rgba(255,255,255,0.35)`,
             color: theme.bg,
             display: "flex",
             alignItems: "center",
@@ -130,8 +131,9 @@ export const HubSpokeScene: React.FC<SceneProps> = ({ scene }) => {
                 transform: `translate(-50%, -50%) scale(${0.6 + pop * 0.4})`,
                 opacity: pop,
                 maxWidth: 340 * s,
-                backgroundColor: "rgba(255,255,255,0.07)",
-                border: `1px solid ${theme.accent}55`,
+                backgroundColor: "rgba(10,16,28,0.55)",
+                boxShadow: `0 ${16 * s}px ${44 * s}px rgba(0,0,0,0.45)`,
+                border: `1px solid ${theme.accent2}66`,
                 borderRadius: 999,
                 padding: `${18 * s}px ${28 * s}px`,
                 fontSize: 30 * s,

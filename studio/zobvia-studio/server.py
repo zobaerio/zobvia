@@ -7,14 +7,18 @@ get a finished motion-graphics MP4. This server wraps the proven
 zobvia CLI pipeline:
 
     create_video.py  ->  sync into shared render-app  ->  remotion render
-    ->  ffmpeg loudnorm pass  ->  jobs/<id>/final.mp4
+    ->  ffmpeg audio polish (music bed + ducking + two-pass loudnorm,
+    48 kHz AAC 256k)  ->  jobs/<id>/final.mp4
 
 Python standard library ONLY (no pip installs). Binds 127.0.0.1:8770.
 Jobs run strictly sequentially on one worker thread (renders are heavy).
 """
 
 import json
+import math
 import re
+import struct
+import wave
 import shutil
 import subprocess
 import sys
@@ -205,6 +209,154 @@ def run_cmd(cmd, timeout, cwd=None):
     return proc.returncode, out[-4000:]
 
 
+
+# --------------------------------------------------------------------------
+# Audio polish (professional voice + mix)
+# --------------------------------------------------------------------------
+# Voice chain applied while decoding the upload to WAV (lossless from
+# here on — no MP3 anywhere in the pipeline): rumble cut, gentle FFT
+# noise reduction, mud cut + presence/air lift, soft compression.
+# Kept deliberately gentle so the voice stays natural; final loudness
+# is set once, on the whole mix, by two-pass loudnorm below.
+VOICE_CHAIN = (
+    "aresample=48000,"
+    "highpass=f=80,"
+    "afftdn=nr=6:nf=-30:tn=1,"
+    "equalizer=f=250:width_type=o:width=1:g=-1.5,"
+    "equalizer=f=3400:width_type=o:width=1:g=2,"
+    "equalizer=f=8000:width_type=o:width=1:g=1,"
+    "acompressor=threshold=-18dB:ratio=3:attack=8:release=180:makeup=2"
+)
+
+
+def probe_duration(path):
+    """Media duration in seconds via ffprobe (0.0 when unknown)."""
+    code, out = run_cmd(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-of", "csv=p=0", str(path)], timeout=60)
+    try:
+        return float(out.strip().splitlines()[-1]) if code == 0 else 0.0
+    except (ValueError, IndexError):
+        return 0.0
+
+
+def make_music_bed(path):
+    """Write a 16 s seamless synthesized pad loop (Am-F-C-G) as stereo
+    48 kHz WAV. Locally generated sine/triangle-harmonic pad, lowpassed
+    and quiet (peak about -26 dBFS) so it sits far under the voice;
+    the mix stage loops, fades and sidechain-ducks it. No downloaded
+    or copyrighted music."""
+    sr = 48000
+    chord_seconds = 4.0
+    chords = [
+        (110.00, 164.81, 261.63, 329.63),   # Am
+        (87.31, 174.61, 261.63, 349.23),    # F
+        (130.81, 196.00, 261.63, 329.63),   # C
+        (98.00, 196.00, 293.66, 392.00),    # G
+    ]
+    total = int(sr * chord_seconds * len(chords))
+    frames = bytearray()
+    lp_l = lp_r = 0.0
+    alpha = 0.11  # one-pole lowpass ~850 Hz: warm, never harsh
+    for n in range(total):
+        t = n / sr
+        pos = t / chord_seconds
+        idx = int(pos) % len(chords)
+        frac = pos - int(pos)
+        # 1 s crossfade into the next chord at each boundary.
+        blend = min(1.0, max(0.0, (frac - 0.75) / 0.25))
+        nxt = chords[(idx + 1) % len(chords)]
+        cur = chords[idx]
+        swell = 0.82 + 0.18 * math.sin(2 * math.pi * t / 8.0)
+        left = right = 0.0
+        for k in range(4):
+            for freq, weight in ((cur[k], 1.0 - blend), (nxt[k], blend)):
+                if weight <= 0:
+                    continue
+                ph = 2 * math.pi * freq * t
+                tone = (math.sin(ph) + 0.32 * math.sin(2 * ph)
+                        + 0.10 * math.sin(3 * ph))
+                left += weight * tone
+                right += weight * (math.sin(ph + 0.012 * (k + 1))
+                                   + 0.32 * math.sin(2 * ph + 0.02)
+                                   + 0.10 * math.sin(3 * ph))
+        left = left / 4.0 * swell
+        right = right / 4.0 * swell
+        lp_l += alpha * (left - lp_l)
+        lp_r += alpha * (right - lp_r)
+        peak = 0.05  # about -26 dBFS before ducking
+        frames += struct.pack(
+            "<hh",
+            max(-32767, min(32767, int(lp_l * peak * 32767))),
+            max(-32767, min(32767, int(lp_r * peak * 32767))))
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(2)
+        wav.setsampwidth(2)
+        wav.setframerate(sr)
+        wav.writeframes(bytes(frames))
+
+
+def _loudnorm_measure(audio_path):
+    """First loudnorm pass: measured values for a linear second pass."""
+    code, out = run_cmd(
+        ["ffmpeg", "-v", "info", "-i", str(audio_path), "-vn",
+         "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
+         "-f", "null", "-"], timeout=900)
+    if code != 0:
+        raise RuntimeError(out or "loudnorm measure failed")
+    match = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", out, re.S)
+    if not match:
+        raise RuntimeError("loudnorm measure returned no JSON")
+    return json.loads(match.group(0))
+
+
+def polish_audio(rendered, final, job_dir, has_voice):
+    """Final mix: soft music bed ducked under the rendered track
+    (voice + SFX), then two-pass loudnorm to -14 LUFS / -1.5 dBTP,
+    encoded 48 kHz AAC 256k. No stereo widening — the voice stays
+    centred and unsmeared. Raises on failure; caller falls back."""
+    duration = probe_duration(rendered) or 60.0
+    bed = job_dir / "music-bed.wav"
+    make_music_bed(bed)
+    mix = job_dir / "mix.wav"
+    fade_out_start = max(0.0, duration - 1.8)
+    bed_volume = 0.9 if has_voice else 0.7
+    graph = (
+        "[1:a]aresample=48000[main];"
+        f"[0:a]aresample=48000,atrim=0:{duration:.3f},"
+        f"afade=t=in:st=0:d=1.2,afade=t=out:st={fade_out_start:.3f}:d=1.8,"
+        f"volume={bed_volume}[mus];"
+        "[mus][main]sidechaincompress=threshold=0.02:ratio=6:"
+        "attack=80:release=700:makeup=1[duck];"
+        "[main][duck]amix=inputs=2:duration=first:normalize=0,"
+        f"atrim=0:{duration:.3f},asetpts=PTS-STARTPTS[mix]"
+    )
+    code, out = run_cmd(
+        ["ffmpeg", "-y", "-v", "error", "-stream_loop", "-1", "-i", str(bed),
+         "-i", str(rendered), "-filter_complex", graph, "-map", "[mix]",
+         "-ac", "2", "-ar", "48000", "-c:a", "pcm_s16le", str(mix)],
+        timeout=900)
+    if code != 0 or not mix.exists():
+        raise RuntimeError(out or "music mix failed")
+
+    measured = _loudnorm_measure(mix)
+    loudnorm = (
+        "loudnorm=I=-14:TP=-1.5:LRA=11"
+        f":measured_I={measured['input_i']}"
+        f":measured_TP={measured['input_tp']}"
+        f":measured_LRA={measured['input_lra']}"
+        f":measured_thresh={measured['input_thresh']}"
+        f":offset={measured['target_offset']}:linear=true,"
+        "aresample=48000"
+    )
+    code, out = run_cmd(
+        ["ffmpeg", "-y", "-v", "error", "-i", str(rendered),
+         "-i", str(mix), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+         "-af", loudnorm, "-ac", "2", "-ar", "48000",
+         "-c:a", "aac", "-b:a", "256k", str(final)], timeout=900)
+    if code != 0 or not final.exists():
+        raise RuntimeError(out or "loudnorm encode failed")
+
 def sync_into_render_app(project_dir):
     """Copy the generated project's src/ + public/ into the shared
     render-app, restoring the self-hosted-font Root.tsx and keeping
@@ -389,19 +541,20 @@ def process_job(job):
                           "box (with a duration).")
                 return
 
-        # --- Voice: normalise to MP3 so create_video flips HAS_VOICEOVER
-        # and the PreviewAudio composition picks it up as voiceover.mp3 ---
-        voice_mp3 = None
+        # --- Voice: decode to lossless 48 kHz WAV through the gentle
+        # professional voice chain (no MP3 anywhere — create_video
+        # accepts .wav and PreviewAudio plays voiceover.wav) ---
+        voice_wav = None
         if has_voice:
-            update_job(job, message="Converting voice audio…", progress=8)
-            voice_mp3 = job_dir / "voice.mp3"
+            update_job(job, message="Polishing voice audio…", progress=8)
+            voice_wav = job_dir / "voice.wav"
             try:
                 code, out = run_cmd(
                     ["ffmpeg", "-y", "-v", "error", "-i", str(voice_raw),
-                     "-vn", "-codec:a", "libmp3lame", "-q:a", "3",
-                     str(voice_mp3)],
+                     "-vn", "-af", VOICE_CHAIN, "-ac", "1", "-ar", "48000",
+                     "-c:a", "pcm_s16le", str(voice_wav)],
                     timeout=600)
-                if code != 0 or not voice_mp3.exists():
+                if code != 0 or not voice_wav.exists():
                     raise RuntimeError(out or "ffmpeg failed")
             except Exception as e:  # noqa: BLE001
                 update_job(job, stage="failed", progress=0,
@@ -417,8 +570,8 @@ def process_job(job):
                "--sfx-theme", "cinematic",
                "--aspect", params["aspect"],
                "--out", str(job_dir / "project")]
-        if voice_mp3 is not None:
-            cmd += ["--voiceover", str(voice_mp3)]
+        if voice_wav is not None:
+            cmd += ["--voiceover", str(voice_wav)]
         update_job(job, message="Generating scenes from SRT (zobvia)…",
                    progress=12)
         code, out = run_cmd(cmd, timeout=900)
@@ -432,7 +585,7 @@ def process_job(job):
 
         # --- Sync + render ---
         sync_into_render_app(job_dir / "project")
-        composition = "PreviewAudio" if voice_mp3 is not None else "Main"
+        composition = "PreviewAudio" if voice_wav is not None else "Main"
         out_name = f"render-{job['id']}.mp4"
         update_job(job, stage="rendering", progress=30,
                    message=f"Rendering ({composition})…")
@@ -443,19 +596,13 @@ def process_job(job):
                        error="Remotion render failed.", detail=out or None)
             return
 
-        # --- Loudness polish pass ---
-        update_job(job, progress=96, message="Polishing audio (loudnorm)…")
+        # --- Audio polish: ducked music bed + two-pass loudnorm ---
+        update_job(job, progress=96,
+                   message="Polishing audio (music + loudnorm)…")
         final = job_dir / "final.mp4"
         note = None
         try:
-            code, out = run_cmd(
-                ["ffmpeg", "-y", "-v", "error", "-i", str(rendered),
-                 "-c:v", "copy",
-                 "-af", "extrastereo=m=2.0,loudnorm=I=-14:TP=-1.5:LRA=11",
-                 "-c:a", "aac", "-b:a", "192k", str(final)],
-                timeout=900)
-            if code != 0 or not final.exists():
-                raise RuntimeError(out or "ffmpeg loudnorm failed")
+            polish_audio(rendered, final, job_dir, voice_wav is not None)
         except Exception as e:  # noqa: BLE001
             shutil.copyfile(rendered, final)
             note = f"Audio polish skipped ({e}); raw render delivered."
